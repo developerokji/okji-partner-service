@@ -1,0 +1,88 @@
+# ─── Miscellaneous / OS ───────────────────────────────────────
+*.class
+*.log
+*.pyc
+*.swp
+*~
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# ─── IntelliJ / Android Studio ─────────────────────────────────
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# ─── Visual Studio Code ───────────────────────────────────────
+.vscode/
+
+# ─── Flutter / Dart / Pub ─────────────────────────────────────
+**/doc/api/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+
+# Symbolication & Obfuscation
+app.*.symbols
+app.*.map.json
+
+# ─── Android ──────────────────────────────────────────────────
+**/android/.gradle
+**/android/captures/
+**/android/local.properties
+**/android/GeneratedPluginRegistrant.java
+**/android/**/GeneratedPluginRegistrant.java
+**/android/.kotlin/
+**/android/app/.cxx/
+**/android/.cxx/
+**/android/app/debug
+**/android/app/profile
+**/android/app/release
+**/android/build/
+**/android/app/build/
+
+# Security: Never commit keystores, passwords, or signing configs
+key.properties
+*.keystore
+*.jks
+
+# ─── iOS ──────────────────────────────────────────────────────
+**/ios/**/GeneratedPluginRegistrant.*
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/App.framework
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/app.flx
+**/ios/Flutter/app.zip
+**/ios/Flutter/flutter_assets/
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/ServiceDefinitions.json
+**/ios/.symlinks/
+**/ios/Pods/
+**/ios/.generated/
+**/ios/DerivedData/
+**/ios/**/xcuserdata/
+
+# ─── Web / Desktop ────────────────────────────────────────────
+**/web/build/
+**/windows/flutter/ephemeral/
+**/linux/flutter/ephemeral/
+**/macos/Flutter/ephemeral/

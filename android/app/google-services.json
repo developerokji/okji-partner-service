@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "463937148301",
+    "project_id": "okjipartner",
+    "storage_bucket": "okjipartner.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:463937148301:android:47fa282949ddda56b599c4",
+        "android_client_info": {
+          "package_name": "com.partner.okji"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDYve4A0DSOdVRJts9mLfpjrfbthLnUZ2U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

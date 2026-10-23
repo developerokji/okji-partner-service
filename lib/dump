@@ -1,0 +1,59 @@
+Form 1 ----
+name:Dummy1
+phone:8521456596
+email:dummy12@gmail.com
+avatar:
+categoryId:1
+
+Form 2 ----
+"state": "maharastra",
+    "city": "mumbai",
+    "address": "weree",
+    "pincode": "400102",
+    "secondaryName": "Raj Kumar 11",
+    "houseFlat": "Flat 501, Tower A",
+    "landmark": "Near Central Station",
+    "latitude": 19.0760,
+    "longitude": 72.8777,
+    "isDefault":true,
+    "tag":"home"
+
+
+
+
+    Widget mobileNumber(BuildContext context) {
+        return commonTextField(
+          context: context,
+          title: 'Mobile Number',
+          hintText: 'Enter mobile number',
+          controller: mobileNumberController,
+          isRequired: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(10),
+          ],
+        );
+      }
+
+
+      // Future.delayed(Duration(seconds: 3), () {
+          //   (prefs.getString('token') == null || prefs.getString('token') == '')
+          //       ? Navigator.pushReplacement(
+          //           context,
+          //           PageTransition(
+          //             type: PageTransitionType.fade,
+          //             duration: Duration(milliseconds: 900),
+          //             child: Login(),
+          //           ),
+          //         )
+          //       : Navigator.pushReplacement(
+          //           context,
+          //           PageTransition(
+          //             type: PageTransitionType.fade,
+          //             duration: Duration(milliseconds: 900),
+          //             child: ProfileSetup(),
+          //             // child: MapPickerScreen(),
+          //           ),
+          //         );
+          // });
