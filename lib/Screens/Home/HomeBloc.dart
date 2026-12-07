@@ -218,6 +218,59 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         );
       }
     });
+
+    // ─── Accept Broadcasted Lead ────────────────────────
+    on<HomeAcceptLeadEvent>((event, emit) async {
+      emit(HomeAcceptLeadLoadingState(bookingId: event.bookingId));
+
+      final response = await homeApi.acceptLead(event.bookingId);
+
+      if (response != null &&
+          (response['success'] == true || response['status'] == 'success')) {
+        emit(
+          HomeAcceptLeadSuccessState(
+            message:
+                response['message']?.toString() ??
+                'Lead accepted and added to your bucket!',
+          ),
+        );
+      } else {
+        emit(
+          HomeAcceptLeadErrorState(
+            error:
+                response?['message']?.toString() ??
+                'This lead was already accepted by another partner or is unavailable.',
+          ),
+        );
+      }
+    });
+
+    // ─── Reject Broadcasted Lead ────────────────────────
+    on<HomeRejectLeadEvent>((event, emit) async {
+      emit(HomeAcceptLeadLoadingState(bookingId: event.bookingId));
+
+      final response = await homeApi.rejectLead(
+        event.bookingId,
+        reason: event.reason,
+      );
+
+      if (response != null &&
+          (response['success'] == true || response['status'] == 'success')) {
+        emit(
+          HomeRejectLeadSuccessState(
+            message:
+                response['message']?.toString() ?? 'Lead declined successfully',
+          ),
+        );
+      } else {
+        emit(
+          HomeAcceptLeadErrorState(
+            error:
+                response?['message']?.toString() ?? 'Failed to decline lead.',
+          ),
+        );
+      }
+    });
   }
 }
 
@@ -279,6 +332,17 @@ class HomeVerifyOtpEvent extends HomeEvent {
 class HomeFinishBookingEvent extends HomeEvent {
   final int bookingId;
   HomeFinishBookingEvent({required this.bookingId});
+}
+
+class HomeAcceptLeadEvent extends HomeEvent {
+  final int bookingId;
+  HomeAcceptLeadEvent({required this.bookingId});
+}
+
+class HomeRejectLeadEvent extends HomeEvent {
+  final int bookingId;
+  final String? reason;
+  HomeRejectLeadEvent({required this.bookingId, this.reason});
 }
 
 class HomeSubmitEvent extends HomeEvent {}
@@ -360,6 +424,26 @@ class HomeFinishBookingSuccessState extends HomeState {
 class HomeFinishBookingErrorState extends HomeState {
   final String error;
   HomeFinishBookingErrorState({required this.error});
+}
+
+class HomeAcceptLeadLoadingState extends HomeState {
+  final int bookingId;
+  HomeAcceptLeadLoadingState({required this.bookingId});
+}
+
+class HomeAcceptLeadSuccessState extends HomeState {
+  final String message;
+  HomeAcceptLeadSuccessState({required this.message});
+}
+
+class HomeRejectLeadSuccessState extends HomeState {
+  final String message;
+  HomeRejectLeadSuccessState({required this.message});
+}
+
+class HomeAcceptLeadErrorState extends HomeState {
+  final String error;
+  HomeAcceptLeadErrorState({required this.error});
 }
 
 class HomeErrorState extends HomeState {

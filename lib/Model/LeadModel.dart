@@ -36,6 +36,8 @@ class LeadModel extends Equatable {
 
   final String? secondaryName;
   final String? fullAddress;
+  final String? serviceName;
+  final String? partnerLeadStatus;
   final String? latitude;
   final String? longitude;
 
@@ -69,6 +71,8 @@ class LeadModel extends Equatable {
     required this.cancelledAt,
     required this.secondaryName,
     required this.fullAddress,
+    this.serviceName,
+    this.partnerLeadStatus,
     required this.latitude,
     required this.longitude,
     required this.createdAt,
@@ -132,6 +136,10 @@ class LeadModel extends Equatable {
       secondaryName: json['secondaryName']?.toString(),
 
       fullAddress: json['fullAddress']?.toString(),
+
+      serviceName: json['serviceName']?.toString(),
+
+      partnerLeadStatus: json['partnerLeadStatus']?.toString(),
 
       latitude: json['latitude']?.toString(),
 

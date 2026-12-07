@@ -36,7 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   svg_flutter:
   google_fonts:
-  page_transition:
+  page_transition: ^2.2.2
   pinput:
   image_picker: ^1.1.2
   flutter_image_compress: ^2.3.0
@@ -48,7 +48,7 @@ dependencies:
   shared_preferences:
   firebase_core: ^3.15.2
   firebase_messaging: ^15.2.10
-  flutter_local_notifications: ^17.2.4
+  flutter_local_notifications: ^18.0.1
   flutter_localization: ^0.3.3
   audioplayers: ^6.1.0
   equatable:

@@ -88,6 +88,10 @@ class NotificationService {
   static final AudioPlayer _audioPlayer = AudioPlayer();
   static Timer? _bellTimer;
 
+  /// Stream emitted whenever an order/lead push notification arrives in foreground
+  static final StreamController<RemoteMessage> onLeadNotificationStream =
+      StreamController<RemoteMessage>.broadcast();
+
   // ─── Channel IDs ──────────────────────────────────────────────────────────
   static const String _leadChannelId = 'order_lead_alert_channel_v3';
   static const String _standardChannelId = 'high_importance_channel';
@@ -266,8 +270,9 @@ class NotificationService {
       // 1. Always display local notification banner in foreground with custom channel
       await showLocalNotification(message);
 
-      // 2. If it's an order or lead notification, play looping bell sound via AudioPlayer
+      // 2. If it's an order or lead notification, play looping bell sound via AudioPlayer & notify UI
       if (_isOrderOrLeadNotification(message)) {
+        onLeadNotificationStream.add(message);
         await _startBell();
       }
     });

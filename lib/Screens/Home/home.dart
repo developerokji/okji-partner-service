@@ -10,6 +10,7 @@ import 'package:okji_partner_service/Model/LeadModel.dart';
 import 'package:okji_partner_service/Model/ProfileModel.dart';
 import 'package:okji_partner_service/Model/StartBookingModel.dart';
 import 'package:okji_partner_service/Screens/Home/HomeBloc.dart';
+import 'package:okji_partner_service/Services/notification_service.dart';
 import 'package:okji_partner_service/Widgets/appSnackBar.dart';
 import 'package:pinput/pinput.dart';
 import 'package:shimmer/shimmer.dart';
@@ -39,7 +40,11 @@ class _HomeState extends State<Home> {
   final ScrollController _scrollController = ScrollController();
   static const int _pageLimit = 10;
 
-  final List<String> _workStatuses = ["active", "on_going", "close"];
+  // Tab 0: "pending" (broadcasted paid leads waiting for a partner to accept)
+  // Tab 1: "accepted" (partner's bucket: 'active' + 'on_going' leads)
+  // Tab 2: "close" (completed leads)
+  final List<String> _workStatuses = ["pending", "accepted", "close"];
+  StreamSubscription? _leadNotificationSub;
 
   @override
   void initState() {
@@ -47,6 +52,12 @@ class _HomeState extends State<Home> {
     isOnline = widget.isOnline;
     _scrollController.addListener(_onScroll);
     _fetchLeads();
+    _leadNotificationSub = NotificationService.onLeadNotificationStream.stream
+        .listen((_) {
+          if (mounted) {
+            _fetchLeads();
+          }
+        });
   }
 
   // ─── Scroll Listener: load more when near bottom ───────────────────
@@ -108,6 +119,7 @@ class _HomeState extends State<Home> {
 
   @override
   void dispose() {
+    _leadNotificationSub?.cancel();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     homeBloc.close();
@@ -495,6 +507,36 @@ class _HomeState extends State<Home> {
               message: state.error,
             );
           }
+          // ─── Accept / Reject Broadcasted Lead States ───────────────
+          if (state is HomeAcceptLeadLoadingState) {
+            setState(() => isButtonLoading = true);
+          }
+          if (state is HomeAcceptLeadSuccessState) {
+            setState(() {
+              isButtonLoading = false;
+              selectedIndex = 1; // Switch directly to Accepted bucket tab
+            });
+            _fetchLeads();
+            AppSnackBar.showSuccess(
+              context,
+              message: state.message,
+            );
+          }
+          if (state is HomeRejectLeadSuccessState) {
+            setState(() => isButtonLoading = false);
+            _fetchLeads();
+            AppSnackBar.showInfo(
+              context,
+              message: state.message,
+            );
+          }
+          if (state is HomeAcceptLeadErrorState) {
+            setState(() => isButtonLoading = false);
+            AppSnackBar.showError(
+              context,
+              message: state.error,
+            );
+          }
           if (state is HomeErrorState) {
             setState(() {
               isLoading = false;
@@ -685,8 +727,12 @@ class _HomeState extends State<Home> {
 
   // ─── Metrics Row Widget ───────────────────
   Widget _buildMetricsRow() {
-    final int pending = leads.where((l) => l.workStatus == 'active').length;
-    final int ongoing = leads.where((l) => l.workStatus == 'on_going').length;
+    final int pending = leads
+        .where((l) => l.workStatus == 'pending' || l.workStatus == 'review')
+        .length;
+    final int accepted = leads
+        .where((l) => l.workStatus == 'active' || l.workStatus == 'on_going')
+        .length;
     final int completed = leads.where((l) => l.workStatus == 'close').length;
 
     return Row(
@@ -711,7 +757,7 @@ class _HomeState extends State<Home> {
                 ? context.formatString(AppLocale.accepted, [])
                 : context.formatString(AppLocale.completed, []),
             selectedIndex == 1
-                ? "$ongoing"
+                ? "$accepted"
                 : selectedIndex == 2
                 ? "$completed"
                 : "-",
@@ -914,11 +960,17 @@ class _HomeState extends State<Home> {
         statusBorder = const Color(0xFFA5D6A7);
         statusLabel = 'Completed';
         break;
-      default: // 'active'
+      case 'active':
+        statusColor = const Color(0xFFE65100);
+        statusBg = const Color(0xFFFFF3E0);
+        statusBorder = const Color(0xFFFFCC80);
+        statusLabel = 'Accepted';
+        break;
+      default: // 'pending' or 'review' (incoming broadcast lead)
         statusColor = crimsonRed;
         statusBg = softPinkBg;
         statusBorder = lightPinkBorder;
-        statusLabel = 'Pending';
+        statusLabel = 'New Lead';
     }
 
     return Container(
@@ -982,11 +1034,16 @@ class _HomeState extends State<Home> {
                         color: blackText,
                       ),
                     ),
-                    if (lead.secondaryName != null &&
-                        lead.secondaryName!.isNotEmpty) ...[
+                    if ((lead.secondaryName != null &&
+                            lead.secondaryName!.isNotEmpty) ||
+                        (lead.serviceName != null &&
+                            lead.serviceName!.isNotEmpty)) ...[
                       const SizedBox(height: 2),
                       Text(
-                        lead.secondaryName!,
+                        (lead.secondaryName != null &&
+                                lead.secondaryName!.isNotEmpty)
+                            ? lead.secondaryName!
+                            : lead.serviceName!,
                         style: GoogleFonts.poppins(
                           fontSize: 11.5 / Constant.getTextScale(context),
                           color: greyText,
@@ -1106,8 +1163,94 @@ class _HomeState extends State<Home> {
               ],
             ),
           ],
-          // ─── Action Row (only for active/pending) ───
-          if (selectedIndex == 0) ...[
+          // ─── Action Row 1: Broadcasted Pending Lead (Accept / Decline) ───
+          if (status == 'pending' || status == 'review') ...[
+            const SizedBox(height: 12),
+            Container(height: 1, color: shimmerBaseColor),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: SizedBox(
+                    height: 46,
+                    child: OutlinedButton(
+                      onPressed: isButtonLoading
+                          ? null
+                          : () {
+                              homeBloc.add(
+                                HomeRejectLeadEvent(bookingId: lead.id),
+                              );
+                            },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: crimsonRed,
+                        side: BorderSide(color: lightPinkBorder, width: 1.4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(
+                        'Decline',
+                        style: GoogleFonts.poppins(
+                          fontSize: 13 / Constant.getTextScale(context),
+                          fontWeight: FontWeight.w600,
+                          color: crimsonRed,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 3,
+                  child: SizedBox(
+                    height: 46,
+                    child: ElevatedButton.icon(
+                      onPressed: isButtonLoading
+                          ? null
+                          : () {
+                              homeBloc.add(
+                                HomeAcceptLeadEvent(bookingId: lead.id),
+                              );
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF2E7D32),
+                        disabledBackgroundColor: const Color(0xFFA5D6A7),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: isButtonLoading
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.check_circle_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                      label: Text(
+                        isButtonLoading ? 'Accepting...' : 'Accept Lead',
+                        style: GoogleFonts.poppins(
+                          fontSize: 13.5 / Constant.getTextScale(context),
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          // ─── Action Row 2: Accepted Lead in Partner Bucket ('active' -> Start Work) ───
+          if (status == 'active') ...[
             const SizedBox(height: 12),
             Container(height: 1, color: shimmerBaseColor),
             const SizedBox(height: 12),
@@ -1117,7 +1260,8 @@ class _HomeState extends State<Home> {
                   onTap: () {
                     AppSnackBar.showInfo(
                       context,
-                      message: "Calling ${lead.customerName} (${lead.clientPhone})",
+                      message:
+                          "Calling ${lead.customerName} (${lead.clientPhone})",
                     );
                   },
                   child: Container(
@@ -1140,7 +1284,7 @@ class _HomeState extends State<Home> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _SlideToConfirmButton(
-                    label: "Slide to Confirm",
+                    label: "Slide to Start Work",
                     onConfirmed: () {
                       homeBloc.add(HomeStartBookingEvent(bookingId: lead.id));
                     },
