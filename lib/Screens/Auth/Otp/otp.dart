@@ -8,7 +8,8 @@
 // import 'package:okji_partner_service/Constant/colors.dart';
 // import 'package:okji_partner_service/Constant/constants.dart';
 // import 'package:okji_partner_service/Screens/Auth/ProfileSetup/profileSetup.dart';
-// import 'package:okji_partner_service/Screens/BottomNavBar/bottomNavBar.dart';
+// import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:okji_partner_service/Screens/BottomNavBar/bottomNavBar.dart';
 // import 'package:page_transition/page_transition.dart';
 // import 'package:pinput/pinput.dart';
 //
@@ -457,6 +458,7 @@ import 'package:okji_partner_service/Constant/appLocale.dart';
 import 'package:okji_partner_service/Constant/colors.dart';
 import 'package:okji_partner_service/Constant/constants.dart';
 import 'package:okji_partner_service/Screens/Auth/ProfileSetup/profileSetup.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:okji_partner_service/Screens/BottomNavBar/bottomNavBar.dart';
 import 'package:okji_partner_service/Widgets/appSnackBar.dart';
 import 'package:page_transition/page_transition.dart';
@@ -534,6 +536,16 @@ class _OtpState extends State<Otp> {
     SharedPreferences prefs = await SharedPreferences.getInstance();
 
     String fcmToken = prefs.getString("fcmToken") ?? "";
+    if (fcmToken.isEmpty) {
+      try {
+        fcmToken = await FirebaseMessaging.instance.getToken() ?? "";
+        if (fcmToken.isNotEmpty) {
+          await prefs.setString("fcmToken", fcmToken);
+        }
+      } catch (e) {
+        debugPrint("Error fetching FCM token in OTP: $e");
+      }
+    }
     String deviceType = Platform.isAndroid ? "android" : "ios";
 
     debugPrint("Device Type: $deviceType");
@@ -541,13 +553,15 @@ class _OtpState extends State<Otp> {
 
     String deviceId = await getDeviceId();
 
-    otpBloc.add(
-      OtpTokenSubmitEvent(
-        fcmToken: fcmToken,
-        deviceType: deviceType,
-        deviceId: deviceId,
-      ),
-    );
+    if (fcmToken.isNotEmpty) {
+      otpBloc.add(
+        OtpTokenSubmitEvent(
+          fcmToken: fcmToken,
+          deviceType: deviceType,
+          deviceId: deviceId,
+        ),
+      );
+    }
   }
 
   @override
