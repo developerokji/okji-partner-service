@@ -1178,6 +1178,7 @@ class _HomeState extends State<Home> {
                       onPressed: isButtonLoading
                           ? null
                           : () {
+                              NotificationService.stopBell();
                               homeBloc.add(
                                 HomeRejectLeadEvent(bookingId: lead.id),
                               );
@@ -1209,6 +1210,7 @@ class _HomeState extends State<Home> {
                       onPressed: isButtonLoading
                           ? null
                           : () {
+                              NotificationService.stopBell();
                               homeBloc.add(
                                 HomeAcceptLeadEvent(bookingId: lead.id),
                               );

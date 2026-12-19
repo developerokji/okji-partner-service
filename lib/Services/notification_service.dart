@@ -87,10 +87,27 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   /// AudioPlayer — used in foreground (app open).
-  static final AudioPlayer _audioPlayer = AudioPlayer();
+  static AudioPlayer? _audioPlayer;
   static Timer? _bellTimer;
   static bool _isInitialized = false;
+  static bool _audioContextConfigured = false;
   static final Map<String, int> _recentNotifications = {};
+
+  static final AudioContext _bellAudioContext = AudioContext(
+    android: const AudioContextAndroid(
+      isSpeakerphoneOn: false,
+      stayAwake: false,
+      contentType: AndroidContentType.sonification,
+      usageType: AndroidUsageType.notificationRingtone,
+      audioFocus: AndroidAudioFocus.none,
+    ),
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.playback,
+      options: const {
+        AVAudioSessionOptions.mixWithOthers,
+      },
+    ),
+  );
 
   static bool _isDuplicateMessage(RemoteMessage message) {
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -119,7 +136,9 @@ class NotificationService {
       StreamController<RemoteMessage>.broadcast();
 
   // ─── Channel IDs ──────────────────────────────────────────────────────────
-  static const String _broadcastBeepChannelId = 'okji_broadcast_beep_v4';
+  static const String _broadcastBeepChannelId = 'okji_broadcast_beep_v6';
+  static const String _legacyBroadcastChannelV5 = 'okji_broadcast_beep_v5';
+  static const String _legacyBroadcastChannelV4 = 'okji_broadcast_beep_v4';
   static const String _okjiOrderChannelId = 'okji_order_channel';
   static const String _leadChannelId = 'order_lead_alert_channel_v3';
   static const String _standardChannelId = 'high_importance_channel';
@@ -144,7 +163,7 @@ class NotificationService {
         importance: Importance.max,
         playSound: true,
         sound: RawResourceAndroidNotificationSound('beep'),
-        audioAttributesUsage: AudioAttributesUsage.notification,
+        audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
         enableVibration: true,
       );
 
@@ -157,7 +176,7 @@ class NotificationService {
         importance: Importance.max,
         playSound: true,
         sound: RawResourceAndroidNotificationSound('beep'),
-        audioAttributesUsage: AudioAttributesUsage.notification,
+        audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
         enableVibration: true,
       );
 
@@ -170,7 +189,7 @@ class NotificationService {
         importance: Importance.max,
         playSound: true,
         sound: RawResourceAndroidNotificationSound('beep'),
-        audioAttributesUsage: AudioAttributesUsage.notification,
+        audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
         enableVibration: true,
       );
 
@@ -178,6 +197,13 @@ class NotificationService {
   static Future<void> init() async {
     if (_isInitialized) return;
     _isInitialized = true;
+
+    try {
+      await AudioPlayer.global.setAudioContext(_bellAudioContext);
+      _audioContextConfigured = true;
+    } catch (e) {
+      log('AudioPlayer global context init warning: $e');
+    }
 
     await _requestPermission();
     await initLocalOnly();
@@ -246,6 +272,30 @@ class NotificationService {
         >();
     await plugin?.createNotificationChannel(_standardChannel);
     await plugin?.createNotificationChannel(_broadcastBeepChannel);
+    await plugin?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        _legacyBroadcastChannelV5,
+        'New Lead Broadcast Alerts (v5)',
+        description: 'Plays the custom beep alert sound when a new broadcast lead arrives.',
+        importance: Importance.max,
+        playSound: true,
+        sound: RawResourceAndroidNotificationSound('beep'),
+        audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
+        enableVibration: true,
+      ),
+    );
+    await plugin?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        _legacyBroadcastChannelV4,
+        'New Lead Broadcast Alerts (v4)',
+        description: 'Plays the custom beep alert sound when a new broadcast lead arrives.',
+        importance: Importance.max,
+        playSound: true,
+        sound: RawResourceAndroidNotificationSound('beep'),
+        audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
+        enableVibration: true,
+      ),
+    );
     await plugin?.createNotificationChannel(_okjiOrderChannel);
     await plugin?.createNotificationChannel(_leadChannel);
   }
@@ -276,9 +326,11 @@ class NotificationService {
       sound: isOrderOrLead
           ? const RawResourceAndroidNotificationSound('beep')
           : null,
-      audioAttributesUsage: AudioAttributesUsage.notification,
+      audioAttributesUsage: isOrderOrLead
+          ? AudioAttributesUsage.notificationRingtone
+          : AudioAttributesUsage.notification,
       enableVibration: true,
-      vibrationPattern: Int64List.fromList([0, 500, 200, 500]),
+      vibrationPattern: Int64List.fromList([0, 400, 150, 400]),
       icon: '@mipmap/ic_launcher',
     );
 
@@ -414,51 +466,51 @@ class NotificationService {
   }
 
   // ─── Bell (AudioPlayer) — foreground only ─────────────────────────────────
-  /// Plays the loud alert for 8 seconds (loops) while app is open.
+  /// Plays the custom broadcast beep for 8 seconds (loops) while app is open.
   static Future<void> _startBell() async {
     try {
-      log('🔔 _startBell() called — playing alert sound');
+      log('🔔 _startBell() called — playing broadcast beep sound');
       _bellTimer?.cancel();
+      _bellTimer = null;
+
+      if (!_audioContextConfigured) {
+        try {
+          await AudioPlayer.global.setAudioContext(_bellAudioContext);
+          _audioContextConfigured = true;
+        } catch (ctxErr) {
+          log('🔔 global setAudioContext warning: $ctxErr');
+        }
+      }
+
       try {
-        await _audioPlayer.stop();
+        await _audioPlayer?.stop();
+        await _audioPlayer?.release();
+        await _audioPlayer?.dispose();
       } catch (_) {}
 
+      final player = AudioPlayer();
+      _audioPlayer = player;
+
       try {
-        await _audioPlayer.setAudioContext(
-          AudioContext(
-            android: const AudioContextAndroid(
-              isSpeakerphoneOn: false,
-              stayAwake: false,
-              contentType: AndroidContentType.music,
-              usageType: AndroidUsageType.media,
-              audioFocus: AndroidAudioFocus.gainTransientMayDuck,
-            ),
-            iOS: AudioContextIOS(
-              category: AVAudioSessionCategory.playback,
-              options: {
-                AVAudioSessionOptions.duckOthers,
-                AVAudioSessionOptions.defaultToSpeaker,
-              },
-            ),
-          ),
-        );
+        await player.setAudioContext(_bellAudioContext);
       } catch (ctxErr) {
-        log('🔔 setAudioContext warning (continuing): $ctxErr');
+        log('🔔 player setAudioContext warning: $ctxErr');
       }
 
-      await _audioPlayer.setVolume(1.0);
-      await _audioPlayer.setReleaseMode(ReleaseMode.loop);
+      await player.setPlayerMode(PlayerMode.mediaPlayer);
+      await player.setReleaseMode(ReleaseMode.loop);
+      await player.setVolume(1.0);
 
       try {
-        await _audioPlayer.play(AssetSource('sounds/beep.mp3'));
-        log('🔔 Alert started playing successfully (beep.mp3)');
+        await player.play(AssetSource('sounds/beep.mp3'), volume: 1.0);
+        log('🔔 Broadcast beep started playing successfully (beep.mp3)');
       } catch (mp3Error) {
         log('🔔 MP3 play error ($mp3Error), falling back to WAV...');
-        await _audioPlayer.play(AssetSource('sounds/lead_alert.wav'));
-        log('🔔 Alert started playing successfully (wav)');
+        await player.play(AssetSource('sounds/lead_alert.wav'), volume: 1.0);
+        log('🔔 Broadcast alert started playing successfully (wav)');
       }
 
-      _bellTimer = Timer(const Duration(seconds: 8), () async {
+      _bellTimer = Timer(const Duration(seconds: 30), () async {
         await _stopBell();
       });
     } catch (e) {
@@ -466,12 +518,20 @@ class NotificationService {
     }
   }
 
+  static Future<void> stopBell() => _stopBell();
+
   static Future<void> _stopBell() async {
     _bellTimer?.cancel();
     _bellTimer = null;
-    try {
-      await _audioPlayer.stop();
-    } catch (_) {}
+    final player = _audioPlayer;
+    _audioPlayer = null;
+    if (player != null) {
+      try {
+        await player.stop();
+        await player.release();
+        await player.dispose();
+      } catch (_) {}
+    }
   }
 
   // ─── Notification Click Handler ───────────────────────────────────────────

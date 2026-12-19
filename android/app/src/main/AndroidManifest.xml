@@ -40,19 +40,30 @@
             android:value="2" />
 
         <!--
-            FCM: When the app is in BACKGROUND or KILLED, Android uses this channel
-            for push notifications. Without this, FCM uses the system default channel
-            which has NO custom sound. Setting this to our lead_bell_channel ensures
-            the alert sound plays in ALL app states.
+            FCM: Default fallback channel when a push arrives without an explicit channel_id.
+            Broadcast lead notifications explicitly pass channel_id="okji_broadcast_beep_v5"
+            (custom beep sound), while normal stage notifications use "high_importance_channel"
+            (system default notification sound).
         -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="okji_broadcast_beep_v4" />
+            android:value="high_importance_channel" />
 
         <!-- Default icon for FCM notifications -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@mipmap/ic_launcher" />
+
+        <!-- Native background receiver to play 30s broadcast beep or default notification sound
+             even when OEMs (like Xiaomi MIUI QuietUtils) mute system notification channel sounds -->
+        <receiver
+            android:name=".LeadAlertReceiver"
+            android:exported="true"
+            android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+            </intent-filter>
+        </receiver>
 
     </application>
     <!-- Required to query activities that can process text, see:
