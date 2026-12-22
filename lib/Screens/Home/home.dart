@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:okji_partner_service/Constant/api.dart';
 import 'package:okji_partner_service/Constant/appLocale.dart';
 import 'package:okji_partner_service/Constant/colors.dart';
 import 'package:okji_partner_service/Constant/constants.dart';
@@ -12,7 +15,10 @@ import 'package:okji_partner_service/Model/StartBookingModel.dart';
 import 'package:okji_partner_service/Screens/Home/HomeBloc.dart';
 import 'package:okji_partner_service/Services/notification_service.dart';
 import 'package:okji_partner_service/Widgets/appSnackBar.dart';
+import 'package:okji_partner_service/Widgets/appWebViewScreen.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:pinput/pinput.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shimmer/shimmer.dart';
 
 class Home extends StatefulWidget {
@@ -1344,9 +1350,124 @@ class _HomeState extends State<Home> {
               ),
             ),
           ],
+          // ─── Bill Receipt Row (Preview & Download PDF) ───
+          const SizedBox(height: 10),
+          Container(height: 1, color: shimmerBaseColor),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 38,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _previewPartnerReceipt(lead),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: blackText,
+                      side: BorderSide(color: appGreyBorderColor, width: 1.2),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.visibility_outlined, size: 16, color: blackText),
+                    label: Text(
+                      'Preview Bill',
+                      style: GoogleFonts.poppins(
+                        fontSize: 11.5 / Constant.getTextScale(context),
+                        fontWeight: FontWeight.w600,
+                        color: blackText,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 38,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _downloadPartnerReceiptPdf(lead),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: crimsonRed,
+                      side: BorderSide(color: lightPinkBorder, width: 1.2),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.download_rounded, size: 16, color: crimsonRed),
+                    label: Text(
+                      'Download PDF',
+                      style: GoogleFonts.poppins(
+                        fontSize: 11.5 / Constant.getTextScale(context),
+                        fontWeight: FontWeight.w600,
+                        color: crimsonRed,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _previewPartnerReceipt(LeadModel lead) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token') ?? '';
+    final url =
+        '${AppConstants.appApiLink}/bookings/${lead.id}/receipt/preview?token=${Uri.encodeComponent(token)}';
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AppWebViewScreen(
+          title: 'Receipt #${lead.orderId.isNotEmpty ? lead.orderId : lead.id}',
+          url: url,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _downloadPartnerReceiptPdf(LeadModel lead) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('token') ?? '';
+      final url = Uri.parse(
+        '${AppConstants.appApiLink}/bookings/${lead.id}/receipt/download?token=${Uri.encodeComponent(token)}',
+      );
+      if (mounted) {
+        AppSnackBar.showInfo(context, message: 'Downloading PDF Bill Receipt...');
+      }
+      final res = await http.get(url, headers: {'Authorization': 'Bearer $token'});
+      if (res.statusCode == 200) {
+        Directory? dir;
+        if (Platform.isAndroid) {
+          dir = Directory('/storage/emulated/0/Download');
+          if (!await dir.exists()) {
+            dir = await getExternalStorageDirectory();
+          }
+        }
+        dir ??= await getApplicationDocumentsDirectory();
+        final fileName =
+            'OKJI-Receipt-${lead.orderId.isNotEmpty ? lead.orderId : lead.id}.pdf';
+        final file = File('${dir.path}/$fileName');
+        await file.writeAsBytes(res.bodyBytes);
+        if (mounted) {
+          AppSnackBar.showSuccess(
+            context,
+            message: 'Saved $fileName to Downloads!',
+          );
+        }
+      } else {
+        if (mounted) {
+          AppSnackBar.showError(context, message: 'Failed to download PDF receipt');
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(context, message: 'Download error: $e');
+      }
+    }
   }
 
   // ─── OTP Popup: Close Button ───────────────────
