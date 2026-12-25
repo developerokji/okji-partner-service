@@ -22,6 +22,12 @@ class OtpBloc extends Bloc<OtpEvent, OtpState> {
           'token',
           value['data']?['token']?.toString() ?? '',
         );
+        if (value['data']?['refreshToken'] != null) {
+          await prefs.setString(
+            'refreshToken',
+            value['data']['refreshToken'].toString(),
+          );
+        }
         String onboardingStatus =
             value['data']?['user']?['onboardingStatus']?.toString() ?? '';
         await prefs.setString('stepFive', onboardingStatus);

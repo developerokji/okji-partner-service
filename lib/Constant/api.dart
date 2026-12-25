@@ -18,8 +18,77 @@ class AppConstants {
   static const String termsAndConditionsUrl = "https://okjii.com/terms-and-conditions/";
 }
 
+/// Automatic silent token-refreshing HTTP client for all Partner API calls
+class AuthHttpClient extends http.BaseClient {
+  final http.Client _inner = http.Client();
+  static Future<String?>? _refreshInFlight;
+
+  static Future<String?> refreshAccessToken() async {
+    if (_refreshInFlight != null) return _refreshInFlight;
+    _refreshInFlight = _performRefresh().whenComplete(() {
+      _refreshInFlight = null;
+    });
+    return _refreshInFlight;
+  }
+
+  static Future<String?> _performRefresh() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final refreshToken = prefs.getString('refreshToken');
+      if (refreshToken == null || refreshToken.isEmpty) return null;
+
+      final res = await http.post(
+        Uri.parse('${AppConstants.appApiLink}/auth/refresh-token'),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({"refreshToken": refreshToken}),
+      );
+
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        final newToken = decoded['data']?['token']?.toString();
+        final newRefresh = decoded['data']?['refreshToken']?.toString();
+        if (newToken != null && newToken.isNotEmpty) {
+          await prefs.setString('token', newToken);
+          if (newRefresh != null && newRefresh.isNotEmpty) {
+            await prefs.setString('refreshToken', newRefresh);
+          }
+          return newToken;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    http.Request? backup;
+    if (request is http.Request) {
+      backup = http.Request(request.method, request.url)
+        ..followRedirects = request.followRedirects
+        ..maxRedirects = request.maxRedirects
+        ..persistentConnection = request.persistentConnection
+        ..headers.addAll(request.headers)
+        ..bodyBytes = request.bodyBytes;
+    }
+
+    final response = await _inner.send(request);
+
+    if (response.statusCode == 401 &&
+        backup != null &&
+        !request.url.path.contains('/auth/')) {
+      final newToken = await refreshAccessToken();
+      if (newToken != null && newToken.isNotEmpty) {
+        backup.headers['Authorization'] = 'Bearer $newToken';
+        return _inner.send(backup);
+      }
+    }
+
+    return response;
+  }
+}
+
 class LoginFlowApi {
-  var client = http.Client();
+  var client = AuthHttpClient();
 
   Future<dynamic> loginApi(String number) async {
     var request = {"phone": number};
@@ -57,7 +126,23 @@ class LoginFlowApi {
     );
 
     var returnResponse = jsonDecode(response.body);
+    if (returnResponse is Map && returnResponse['success'] == true) {
+      final prefs = await SharedPreferences.getInstance();
+      final tok = returnResponse['data']?['token']?.toString();
+      final refTok = returnResponse['data']?['refreshToken']?.toString();
+      if (tok != null && tok.isNotEmpty) {
+        await prefs.setString('token', tok);
+      }
+      if (refTok != null && refTok.isNotEmpty) {
+        await prefs.setString('refreshToken', refTok);
+      }
+    }
     return returnResponse;
+  }
+
+  Future<dynamic> refreshTokenApi() async {
+    final newToken = await AuthHttpClient.refreshAccessToken();
+    return {"success": newToken != null, "token": newToken};
   }
 
   Future<dynamic> notificationApi(
@@ -92,7 +177,7 @@ class LoginFlowApi {
 }
 
 class OnboardingApi {
-  var client = http.Client();
+  var client = AuthHttpClient();
 
   Future<dynamic> getServices() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -387,7 +472,7 @@ class OnboardingApi {
 }
 
 class PartnerApi {
-  var client = http.Client();
+  var client = AuthHttpClient();
 
   Future<dynamic> getAvailability() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -433,7 +518,7 @@ class PartnerApi {
 }
 
 class ProfileApi {
-  var client = http.Client();
+  var client = AuthHttpClient();
 
   Future<dynamic> getPackages(int categoryId) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -499,7 +584,7 @@ class ProfileApi {
 }
 
 class HomeApi {
-  var client = http.Client();
+  var client = AuthHttpClient();
 
   Future<dynamic> getLeads(int page, int limit, String workStatus) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
