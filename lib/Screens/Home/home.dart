@@ -1368,7 +1368,7 @@ class _HomeState extends State<Home> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    icon: const Icon(Icons.visibility_outlined, size: 16, color: blackText),
+                    icon: Icon(Icons.visibility_outlined, size: 16, color: blackText),
                     label: Text(
                       'Preview Bill',
                       style: GoogleFonts.poppins(
@@ -1393,7 +1393,7 @@ class _HomeState extends State<Home> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    icon: const Icon(Icons.download_rounded, size: 16, color: crimsonRed),
+                    icon: Icon(Icons.download_rounded, size: 16, color: crimsonRed),
                     label: Text(
                       'Download PDF',
                       style: GoogleFonts.poppins(
