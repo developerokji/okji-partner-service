@@ -203,6 +203,56 @@ class _SubscriptionState extends State<Subscription> {
             _buildActivePlanCard(context, activeSubscription),
             const SizedBox(height: 20),
           ] else ...[
+            if (activeSubscription != null &&
+                activeSubscription.status.toLowerCase() == 'expired') ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: softPinkBg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: appRedColor.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      color: appRedColor,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Subscription Expired",
+                            style: GoogleFonts.poppins(
+                              fontSize: 14 / Constant.getTextScale(context),
+                              fontWeight: FontWeight.w700,
+                              color: appRedColor,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            activeSubscription.planEndDate.isNotEmpty
+                                ? "Your previous plan ended on ${activeSubscription.planEndDate}. Select a package below to renew and continue receiving leads."
+                                : "Your subscription has expired. Select a package below to renew and continue receiving leads.",
+                            style: GoogleFonts.poppins(
+                              fontSize: 12 / Constant.getTextScale(context),
+                              color: blackText,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             _buildPromoBanner(context),
             const SizedBox(height: 20),
           ],

@@ -18,16 +18,21 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
 
       final errors = value['error'];
 
-      if (errors != null) {
+      if (errors != null && errors is List) {
         for (var error in errors) {
           String message = error['message'].toString();
 
-          List path = error['path'];
+          List path = error['path'] ?? [];
 
-          if (path.contains('phone')) {
+          if (path.contains('phone') || mobileError.isEmpty) {
             mobileError = message;
           }
         }
+      }
+
+      if (value['success'] != true && mobileError.isEmpty) {
+        mobileError =
+            value['message']?.toString() ?? 'Unable to send OTP. Please try again.';
       }
 
       // ERROR STATE

@@ -73,6 +73,8 @@ class ProfileModel extends Equatable {
   final String role;
   final String avatar;
   final String categoryName;
+  final String subscriptionStatus;
+  final bool hasActivePlan;
 
   const ProfileModel({
     required this.id,
@@ -86,6 +88,8 @@ class ProfileModel extends Equatable {
     required this.role,
     required this.avatar,
     required this.categoryName,
+    this.subscriptionStatus = '',
+    this.hasActivePlan = false,
   });
 
   factory ProfileModel.fromJson(Map<String, dynamic> json) {
@@ -115,6 +119,8 @@ class ProfileModel extends Equatable {
       role: json['role'] ?? '',
       avatar: json['avatar'] ?? '',
       categoryName: catName,
+      subscriptionStatus: json['subscriptionStatus']?.toString() ?? '',
+      hasActivePlan: json['hasActivePlan'] == true,
     );
   }
 

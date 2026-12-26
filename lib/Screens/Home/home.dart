@@ -13,6 +13,7 @@ import 'package:okji_partner_service/Model/LeadModel.dart';
 import 'package:okji_partner_service/Model/ProfileModel.dart';
 import 'package:okji_partner_service/Model/StartBookingModel.dart';
 import 'package:okji_partner_service/Screens/Home/HomeBloc.dart';
+import 'package:okji_partner_service/Screens/Profile/Subscription/subscription.dart';
 import 'package:okji_partner_service/Services/notification_service.dart';
 import 'package:okji_partner_service/Widgets/appSnackBar.dart';
 import 'package:okji_partner_service/Widgets/appWebViewScreen.dart';
@@ -575,6 +576,10 @@ class _HomeState extends State<Home> {
                       children: [
                         const SizedBox(height: 10),
                         _buildHeader(),
+                        if (profileModel.subscriptionStatus == 'expired') ...[
+                          const SizedBox(height: 12),
+                          _buildExpiredSubscriptionBanner(),
+                        ],
                         const SizedBox(height: 18),
                         _buildMetricsRow(),
                         const SizedBox(height: 18),
@@ -596,6 +601,65 @@ class _HomeState extends State<Home> {
             );
           },
         ),
+      ),
+    );
+  }
+
+  // ─── Expired Subscription Banner ───────────────────
+  Widget _buildExpiredSubscriptionBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF0F3),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: crimsonRed.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.warning_amber_rounded, color: crimsonRed, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Your subscription has expired. Renew to receive new leads.',
+              style: GoogleFonts.poppins(
+                color: blackText,
+                fontSize: 11.5 / Constant.getTextScale(context),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(context)
+                  .push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          Subscription(subscriptionId: profileModel.categoryId),
+                    ),
+                  )
+                  .then((_) => _fetchLeads());
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: crimsonRed,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              minimumSize: const Size(0, 32),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: Text(
+              'Renew',
+              style: GoogleFonts.poppins(
+                color: Colors.white,
+                fontSize: 11.5 / Constant.getTextScale(context),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1351,62 +1415,64 @@ class _HomeState extends State<Home> {
             ),
           ],
           // ─── Bill Receipt Row (Preview & Download PDF) ───
-          const SizedBox(height: 10),
-          Container(height: 1, color: shimmerBaseColor),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 38,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _previewPartnerReceipt(lead),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: blackText,
-                      side: BorderSide(color: appGreyBorderColor, width: 1.2),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+          if (lead.canViewReceipt) ...[
+            const SizedBox(height: 10),
+            Container(height: 1, color: shimmerBaseColor),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 38,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _previewPartnerReceipt(lead),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: blackText,
+                        side: BorderSide(color: appGreyBorderColor, width: 1.2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
-                    ),
-                    icon: Icon(Icons.visibility_outlined, size: 16, color: blackText),
-                    label: Text(
-                      'Preview Bill',
-                      style: GoogleFonts.poppins(
-                        fontSize: 11.5 / Constant.getTextScale(context),
-                        fontWeight: FontWeight.w600,
-                        color: blackText,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SizedBox(
-                  height: 38,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _downloadPartnerReceiptPdf(lead),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: crimsonRed,
-                      side: BorderSide(color: lightPinkBorder, width: 1.2),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    icon: Icon(Icons.download_rounded, size: 16, color: crimsonRed),
-                    label: Text(
-                      'Download PDF',
-                      style: GoogleFonts.poppins(
-                        fontSize: 11.5 / Constant.getTextScale(context),
-                        fontWeight: FontWeight.w600,
-                        color: crimsonRed,
+                      icon: Icon(Icons.visibility_outlined, size: 16, color: blackText),
+                      label: Text(
+                        'Preview Bill',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5 / Constant.getTextScale(context),
+                          fontWeight: FontWeight.w600,
+                          color: blackText,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SizedBox(
+                    height: 38,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _downloadPartnerReceiptPdf(lead),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: crimsonRed,
+                        side: BorderSide(color: lightPinkBorder, width: 1.2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      icon: Icon(Icons.download_rounded, size: 16, color: crimsonRed),
+                      label: Text(
+                        'Download PDF',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5 / Constant.getTextScale(context),
+                          fontWeight: FontWeight.w600,
+                          color: crimsonRed,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

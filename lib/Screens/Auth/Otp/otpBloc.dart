@@ -39,16 +39,21 @@ class OtpBloc extends Bloc<OtpEvent, OtpState> {
 
       final errors = value['error'];
 
-      if (errors != null) {
+      if (errors != null && errors is List) {
         for (var error in errors) {
           String message = error['message'].toString();
 
-          List path = error['path'];
+          List path = error['path'] ?? [];
 
-          if (path.contains('otp')) {
+          if (path.contains('otp') || otpError.isEmpty) {
             otpError = message;
           }
         }
+      }
+
+      if (value['success'] != true && otpError.isEmpty) {
+        otpError =
+            value['message']?.toString() ?? 'Invalid or expired OTP';
       }
 
       if (otpError.isNotEmpty) {

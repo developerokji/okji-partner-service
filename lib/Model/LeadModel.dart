@@ -42,6 +42,7 @@ class LeadModel extends Equatable {
   final String? longitude;
 
   final String? createdAt;
+  final bool canViewReceipt;
 
   const LeadModel({
     required this.id,
@@ -76,6 +77,7 @@ class LeadModel extends Equatable {
     required this.latitude,
     required this.longitude,
     required this.createdAt,
+    this.canViewReceipt = true,
   });
 
   factory LeadModel.fromJson(Map<String, dynamic> json) {
@@ -146,6 +148,8 @@ class LeadModel extends Equatable {
       longitude: json['longitude']?.toString(),
 
       createdAt: json['createdAt']?.toString(),
+
+      canViewReceipt: json['canViewReceipt'] != false,
     );
   }
 

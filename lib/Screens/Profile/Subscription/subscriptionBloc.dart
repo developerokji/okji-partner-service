@@ -29,19 +29,28 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
     });
 
     on<PaymentEvent>((event, emit) async {
-      emit(SubscriptionLoadingState());
-
       var paymentResponse = await profileApi.subscriptionPayment(
         event.subscriptionId,
       );
 
-      PaymentSessionModel paymentSessionModel = PaymentSessionModel.fromJson(
-        paymentResponse['data'],
-      );
+      if (paymentResponse != null &&
+          (paymentResponse['success'] == true ||
+              paymentResponse['status'] == 'success') &&
+          paymentResponse['data'] is Map<String, dynamic>) {
+        PaymentSessionModel paymentSessionModel = PaymentSessionModel.fromJson(
+          paymentResponse['data'],
+        );
 
-      emit(
-        PaymentSessionLoadedState(paymentSessionModel),
-      ); // ✅ fixed: correct state type
+        emit(PaymentSessionLoadedState(paymentSessionModel));
+      } else {
+        emit(
+          SubscriptionErrorState(
+            error:
+                paymentResponse?['message']?.toString() ??
+                "Failed to initiate payment",
+          ),
+        );
+      }
     });
 
     // ─── Verify Payment ─────────────────────────────────────────
